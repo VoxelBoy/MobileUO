@@ -1,0 +1,19 @@
+{
+  "name": "mobiluo-dev-server",
+  "version": "1.0.0",
+  "description": "Combined dev server for Unity WebGL build, game files, and WebSocket proxy",
+  "main": "server.js",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "keywords": ["unity", "webgl", "websocket", "uo", "dev-server"],
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "express": "^4.18.2",
+    "ws": "^8.16.0"
+  }
+}
+

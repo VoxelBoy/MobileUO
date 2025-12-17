@@ -53,7 +53,21 @@ public class DownloadState : IState
         
         if (serverConfiguration.AllFilesDownloaded || Application.isEditor && string.IsNullOrEmpty(serverConfiguration.ClientPathForUnityEditor) == false)
         {
+#if UNITY_WEBGL && !UNITY_EDITOR
+            // Ensure downloadPresenter GameObject is active to run coroutine
+            if (!downloadPresenter.gameObject.activeInHierarchy)
+            {
+                downloadPresenter.gameObject.SetActive(true);
+            }
+            
+            downloadPresenter.StartCoroutine(WebGLSyncHelper.SyncToIndexedDB("EnterAlreadyDownloaded", 15f, ok =>
+            {
+                Debug.Log($"[DownloadState] Pre-existing files sync complete. Success={ok}");
+                StateManager.GoToState<GameState>();
+            }));
+#else
             StateManager.GoToState<GameState>();
+#endif
         }
         else
         {
@@ -129,6 +143,10 @@ public class DownloadState : IState
         FilesToDownload = filesList;
         ResourcePathForFilesToDownload = resourcePathForFilesToDownload;
 
+        Debug.Log($"FilesToDownload: {FilesToDownload.Count}");
+        Debug.Log($"ResourcePathForFilesToDownload: {ResourcePathForFilesToDownload}");
+        Debug.Log($"FilesToDownload: {string.Join(", ", FilesToDownload)}");
+
         //Check that some of the essential UO files exist
         var hasAnimationFiles = UtilityMethods.EssentialUoFilesExist(FilesToDownload);
                     
@@ -162,14 +180,52 @@ public class DownloadState : IState
 
     public static Uri GetUri(string serverUrl, int port, string fileName = null)
     {
+        // Check if serverUrl is already a full URL (contains scheme)
+        if (serverUrl.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || 
+            serverUrl.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+        {
+            // Parse as full URL
+            var baseUri = new Uri(serverUrl);
+            var fullUrlBuilder = new UriBuilder(baseUri);
+            
+            // If port is specified separately and different from URL port, use it
+            // (This handles cases where user enters URL with wrong port)
+            if (port > 0 && port != 80 && port != 443 && fullUrlBuilder.Port != port)
+            {
+                fullUrlBuilder.Port = port;
+            }
+            
+            // Append fileName to the path if provided
+            if (!string.IsNullOrEmpty(fileName))
+            {
+                // Combine existing path with fileName
+                // Remove trailing slash from existing path and leading slash from fileName
+                var existingPath = fullUrlBuilder.Path.TrimEnd('/');
+                var fileNamePath = fileName.TrimStart('/');
+                
+                if (string.IsNullOrEmpty(existingPath))
+                {
+                    fullUrlBuilder.Path = "/" + fileNamePath;
+                }
+                else
+                {
+                    // Append fileName to existing path
+                    fullUrlBuilder.Path = existingPath + "/" + fileNamePath;
+                }
+            }
+            
+            return fullUrlBuilder.Uri;
+        }
+        
+        // Legacy format: hostname only, construct from parts
         var httpPort = port == 80;
         var httpsPort = port == 443;
         var defaultPort = httpPort || httpsPort;
         var scheme = httpsPort ? "https" : "http";
         var serverUrlWithoutHttp = serverUrl.Replace("http://", "");
         serverUrlWithoutHttp = serverUrlWithoutHttp.Replace("https://", "");
-        var uriBuilder = new UriBuilder(scheme, serverUrlWithoutHttp, defaultPort ? - 1 : port, fileName);
-        return uriBuilder.Uri;
+        var legacyUriBuilder = new UriBuilder(scheme, serverUrlWithoutHttp, defaultPort ? -1 : port, fileName);
+        return legacyUriBuilder.Uri;
     }
 
     public void StopAndShowError(string error)

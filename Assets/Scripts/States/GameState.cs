@@ -14,6 +14,7 @@ public class GameState : IState
     }
     public void Enter()
     {
+        Debug.Log("[GameState] Enter");
         errorPresenter.BackButtonClicked += GoBackToServerConfigurationState;
         clientRunner.OnExiting += GoBackToServerConfigurationState;
         clientRunner.OnError += OnError;

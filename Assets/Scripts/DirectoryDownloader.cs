@@ -31,6 +31,7 @@ public class DirectoryDownloader : DownloaderBase
         resourcePathForFilesToDownload = downloadState.ResourcePathForFilesToDownload ?? "";
         numberOfFilesToDownload = filesToDownload.Count;
         downloadPresenter.SetFileList(filesToDownload);
+        Debug.Log($"[Downloader] Init -> targetPath={pathToSaveFiles}, files={numberOfFilesToDownload}");
         downloadCoroutine = downloadPresenter.StartCoroutine(DownloadFiles());
     }
     
@@ -40,6 +41,7 @@ public class DirectoryDownloader : DownloaderBase
         if (directoryInfo.Exists == false)
         {
             directoryInfo.Create();
+            Debug.Log($"[Downloader] Created directory {directoryInfo.FullName}");
         }
 
         while (filesToDownload.Count > 0)
@@ -68,6 +70,18 @@ public class DirectoryDownloader : DownloaderBase
             yield return null;
         }
 
+#if UNITY_WEBGL && !UNITY_EDITOR
+        Debug.Log("[Downloader] Syncing IDBFS after downloads...");
+        bool syncOk = true;
+        yield return WebGLSyncHelper.SyncToIndexedDB("PostDownload", 15f, ok => syncOk = ok);
+        Debug.Log($"[Downloader] Sync complete. Success={syncOk}");
+        if (!syncOk)
+        {
+            downloadState.StopAndShowError("IDBFS sync failed; check browser console for MUO_BeginSyncFiles details.");
+            yield break;
+        }
+#endif
+
         serverConfiguration.AllFilesDownloaded = true;
         ServerConfigurationModel.SaveServerConfigurations();
         
@@ -87,11 +101,31 @@ public class DirectoryDownloader : DownloaderBase
         var uri = DownloadState.GetUri(serverConfiguration.FileDownloadServerUrl, port, resourcePathForFilesToDownload + fileName);
         var request = UnityWebRequest.Get(uri);
         var filePath = Path.Combine(pathToSaveFiles, fileName);
+        Debug.Log($"[Downloader] Start {fileName} -> {uri} -> {filePath}");
         var fileDownloadHandler = new DownloadHandlerFile(filePath) {removeFileOnAbort = true};
         request.downloadHandler = fileDownloadHandler;
         request.SendWebRequest().completed += operation => SingleFileDownloadFinished(request, fileName);
         activeRequestAndFileNameTupleList.Add(new Tuple<UnityWebRequest, string>(request, fileName));
         ++concurrentDownloadCounter;
+    }
+
+    private void RequeueOrFail(string fileName, string reason)
+    {
+        if (downloadAttemptsPerFile[fileName] >= MAX_DOWNLOAD_ATTEMPTS)
+        {
+            var error = $"[Downloader] {fileName} failed after {downloadAttemptsPerFile[fileName]} attempts: {reason}";
+            downloadPresenter.StopCoroutine(downloadCoroutine);
+            downloadCoroutine = null;
+            downloadState.StopAndShowError(error);
+        }
+        else
+        {
+            var attempt = downloadAttemptsPerFile[fileName] + 1;
+            downloadAttemptsPerFile[fileName] = attempt;
+            Debug.Log($"[Downloader] Re-downloading {fileName}, attempt:{attempt} because {reason}");
+            filesToDownload.Insert(0, fileName);
+            downloadPresenter.SetDownloadProgress(fileName, 0f);
+        }
     }
 
     private void SingleFileDownloadFinished(UnityWebRequest request, string fileName)
@@ -106,10 +140,40 @@ public class DirectoryDownloader : DownloaderBase
         activeRequestAndFileNameTupleList.RemoveAll(x => x.Item1 == request);
         if (request.result == UnityWebRequest.Result.Success)
         {
-            Debug.Log($"Download finished - {fileName}");
-            ++numberOfFilesDownloaded;
-            downloadPresenter.SetFileDownloaded(fileName);
-            downloadPresenter.UpdateView(numberOfFilesDownloaded, numberOfFilesToDownload);
+            long size = 0;
+            long downloadedBytes = (long)request.downloadedBytes;
+            try
+            {
+                var fi = new FileInfo(Path.Combine(pathToSaveFiles, fileName));
+                size = fi.Exists ? fi.Length : 0;
+            }
+            catch { /* ignore */ }
+            // Handle zero-byte files: allow them but warn
+            if (size == 0)
+            {
+                Debug.LogWarning($"[Downloader] Download finished - {fileName} (0 bytes - empty file)");
+                ++numberOfFilesDownloaded;
+                downloadPresenter.SetFileDownloaded(fileName);
+                downloadPresenter.UpdateView(numberOfFilesDownloaded, numberOfFilesToDownload);
+            }
+            // Handle size mismatch: this is an error
+            else if (downloadedBytes > 0 && size != downloadedBytes)
+            {
+                if (File.Exists(Path.Combine(pathToSaveFiles, fileName)))
+                {
+                    try { File.Delete(Path.Combine(pathToSaveFiles, fileName)); } catch { /* ignore */ }
+                }
+                var reason = $"size check failed (file size {size}, downloadedBytes {downloadedBytes})";
+                RequeueOrFail(fileName, reason);
+            }
+            // Success: file size matches downloaded bytes
+            else
+            {
+                Debug.Log($"[Downloader] Download finished - {fileName} ({size} bytes, downloadedBytes={downloadedBytes})");
+                ++numberOfFilesDownloaded;
+                downloadPresenter.SetFileDownloaded(fileName);
+                downloadPresenter.UpdateView(numberOfFilesDownloaded, numberOfFilesToDownload);
+            }
         }
         else
         {
@@ -124,7 +188,7 @@ public class DirectoryDownloader : DownloaderBase
             {
                 var attempt = downloadAttemptsPerFile[fileName] + 1;
                 downloadAttemptsPerFile[fileName] = attempt;
-                Debug.Log($"Re-downloading file, attempt:{attempt}");
+                Debug.Log($"[Downloader] Re-downloading file, attempt:{attempt}");
                 filesToDownload.Insert(0, fileName);
                 downloadPresenter.SetDownloadProgress(request.uri.AbsolutePath, 0f);
             }

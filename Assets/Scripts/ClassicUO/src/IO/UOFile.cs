@@ -21,6 +21,7 @@
 
 using System;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.IO.MemoryMappedFiles;
 using System.Runtime.CompilerServices;
 using ClassicUO.Utility;
@@ -61,6 +62,11 @@ namespace ClassicUO.IO
 
             if (size > 0)
             {
+#if UNITY_WEBGL
+                // MemoryMappedFile is not supported on WebGL; read the file into managed memory.
+                byte[] data = File.ReadAllBytes(fileInfo.FullName);
+                SetData(data, data.LongLength);
+#else
                 _file = MemoryMappedFile.CreateFromFile(File.Open(fileInfo.FullName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite), null, 0, MemoryMappedFileAccess.Read, HandleInheritability.None, false);
                 _accessor = _file.CreateViewAccessor(0, size, MemoryMappedFileAccess.Read);
 
@@ -77,9 +83,13 @@ namespace ClassicUO.IO
 
                     throw new Exception("Something goes wrong...");
                 }
+#endif
+                Log.Trace($"Loaded:\t\t{FilePath} ({size} bytes)");
             }
             else
+            {
                 Log.Error( $"{FilePath}  size must be > 0");
+            }
         }
 
         public virtual void FillEntries(ref UOFileIndex[] entries)
@@ -89,11 +99,15 @@ namespace ClassicUO.IO
 
         public virtual void Dispose()
         {
+#if UNITY_WEBGL
+            ReleaseData();
+#else
             _accessor?.SafeMemoryMappedViewHandle.ReleasePointer();
             _accessor?.Dispose();
             _accessor = null;
             _file?.Dispose();
             _file = null;
+#endif
             Log.Trace( $"Unloaded:\t\t{FilePath}");
         }
 
@@ -123,16 +137,47 @@ namespace ClassicUO.IO
         internal T[] ReadArray<T>(long position, int count) where T : struct
         {
             T[] array = new T[count];
-            _accessor.ReadArray(position, array, 0, count);
-
+            if (_accessor == null || _accessor.SafeMemoryMappedViewHandle == null || _accessor.SafeMemoryMappedViewHandle.IsClosed)
+            {
+                // Fallback for WebGL / non-mmap / disposed accessor: copy from pinned buffer
+                unsafe
+                {
+                    byte* src = (byte*)StartAddress + position;
+                    GCHandle handle = GCHandle.Alloc(array, GCHandleType.Pinned);
+                    try
+                    {
+                        void* dst = (void*)handle.AddrOfPinnedObject();
+                        Buffer.MemoryCopy(src, dst, UnsafeMemoryManager.SizeOf<T>() * count, UnsafeMemoryManager.SizeOf<T>() * count);
+                    }
+                    finally
+                    {
+                        handle.Free();
+                    }
+                }
+            }
+            else
+            {
+                _accessor.ReadArray(position, array, 0, count);
+            }
             return array;
         }
 
         [MethodImpl(256)]
         internal T ReadStruct<T>(long position) where T : struct
         {
-            _accessor.Read(position, out T s);
-
+            T s;
+            if (_accessor == null || _accessor.SafeMemoryMappedViewHandle == null || _accessor.SafeMemoryMappedViewHandle.IsClosed)
+            {
+                unsafe
+                {
+                    byte* src = (byte*)StartAddress + position;
+                    s = UnsafeMemoryManager.ToStruct<T>((IntPtr)src);
+                }
+            }
+            else
+            {
+                _accessor.Read(position, out s);
+            }
             return s;
         }
     }

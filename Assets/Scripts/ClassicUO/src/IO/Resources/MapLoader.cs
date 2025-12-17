@@ -111,7 +111,7 @@ namespace ClassicUO.IO.Resources
 
         public override unsafe Task Load()
         {
-            return Task.Run(() =>
+            return RunOnWorkerOrInline(() =>
             {
                 bool foundOneMap = false;
 
@@ -172,12 +172,21 @@ namespace ClassicUO.IO.Resources
                 }
 
                 //for (int i = 0; i < MAPS_COUNT; i++)
+#if UNITY_WEBGL
+                for (int i = 0; i < Constants.MAPS_COUNT; i++)
+                {
+                    MapBlocksSize[i, 0] = MapsDefaultSize[i, 0] >> 3;
+                    MapBlocksSize[i, 1] = MapsDefaultSize[i, 1] >> 3;
+                    LoadMap(i);
+                }
+#else
                 Parallel.For(0, Constants.MAPS_COUNT, i =>
                 {
                     MapBlocksSize[i, 0] = MapsDefaultSize[i, 0] >> 3;
                     MapBlocksSize[i, 1] = MapsDefaultSize[i, 1] >> 3;
                     LoadMap(i);
                 });
+#endif
 
                 Entries = null;
             });

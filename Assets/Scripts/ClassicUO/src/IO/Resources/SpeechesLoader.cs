@@ -55,7 +55,7 @@ namespace ClassicUO.IO.Resources
 
         public override unsafe Task Load()
         {
-            return Task.Run(() =>
+            return RunOnWorkerOrInline(() =>
             {
                 string path = UOFileManager.GetUOFilePath("speech.mul");
 

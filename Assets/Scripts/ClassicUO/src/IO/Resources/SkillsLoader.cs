@@ -58,7 +58,7 @@ namespace ClassicUO.IO.Resources
 
         public override Task Load()
         {
-            return Task.Run(() =>
+            return RunOnWorkerOrInline(() =>
             {
                 if (SkillsCount > 0)
                     return;

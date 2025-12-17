@@ -37,6 +37,17 @@ namespace ClassicUO.IO
 
         public abstract Task Load();
 
+        // On WebGL there is no thread pool; inline the work instead of Task.Run to avoid deadlocks.
+        protected Task RunOnWorkerOrInline(Action action)
+        {
+#if UNITY_WEBGL
+            action();
+            return Task.CompletedTask;
+#else
+            return Task.Run(action);
+#endif
+        }
+
         public virtual void ClearResources()
         {
 

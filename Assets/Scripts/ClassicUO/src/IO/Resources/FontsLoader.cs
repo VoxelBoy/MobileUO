@@ -102,7 +102,7 @@ namespace ClassicUO.IO.Resources
 
         public override unsafe Task Load()
         {
-            return Task.Run(() =>
+            return RunOnWorkerOrInline(() =>
             {
                 UOFileMul fonts = new UOFileMul(UOFileManager.GetUOFilePath("fonts.mul"));
                 UOFileMul[] uniFonts = new UOFileMul[20];

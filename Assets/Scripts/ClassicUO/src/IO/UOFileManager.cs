@@ -68,6 +68,8 @@ namespace ClassicUO.IO
         {
             Stopwatch stopwatch = Stopwatch.StartNew();
 
+            Log.Trace($"[WebPatch] Version={WebGLSyncHelper.PatchVersion}");
+
             // List<Task> tasks = new List<Task>
             // {
             //     AnimationsLoader.Instance.Load(),
@@ -93,23 +95,23 @@ namespace ClassicUO.IO
             //     Log.Panic("Loading files timeout.");
             // }
             
-            AnimationsLoader.Instance.Load().Wait();
-            AnimDataLoader.Instance.Load().Wait();
-            ArtLoader.Instance.Load().Wait();
-            MapLoader.Instance.Load().Wait();
-            ClilocLoader.Instance.Load(Settings.GlobalSettings.ClilocFile).Wait();
-            GumpsLoader.Instance.Load().Wait();
-            FontsLoader.Instance.Load().Wait();
-            HuesLoader.Instance.Load().Wait();
-            TileDataLoader.Instance.Load().Wait();
-            MultiLoader.Instance.Load().Wait();
-            SkillsLoader.Instance.Load().Wait();
-            ProfessionLoader.Instance.Load().Wait();
-            TexmapsLoader.Instance.Load().Wait();
-            SpeechesLoader.Instance.Load().Wait();
-            LightsLoader.Instance.Load().Wait();
-            SoundsLoader.Instance.Load().Wait();
-            MultiMapLoader.Instance.Load().Wait();
+            LogTimedLoad("Animations", () => AnimationsLoader.Instance.Load().Wait());
+            LogTimedLoad("AnimData", () => AnimDataLoader.Instance.Load().Wait());
+            LogTimedLoad("Art", () => ArtLoader.Instance.Load().Wait());
+            LogTimedLoad("Maps", () => MapLoader.Instance.Load().Wait());
+            LogTimedLoad("Cliloc", () => ClilocLoader.Instance.Load(Settings.GlobalSettings.ClilocFile).Wait());
+            LogTimedLoad("Gumps", () => GumpsLoader.Instance.Load().Wait());
+            LogTimedLoad("Fonts", () => FontsLoader.Instance.Load().Wait());
+            LogTimedLoad("Hues", () => HuesLoader.Instance.Load().Wait());
+            LogTimedLoad("TileData", () => TileDataLoader.Instance.Load().Wait());
+            LogTimedLoad("Multi", () => MultiLoader.Instance.Load().Wait());
+            LogTimedLoad("Skills", () => SkillsLoader.Instance.Load().Wait());
+            LogTimedLoad("Profession", () => ProfessionLoader.Instance.Load().Wait());
+            LogTimedLoad("Texmaps", () => TexmapsLoader.Instance.Load().Wait());
+            LogTimedLoad("Speeches", () => SpeechesLoader.Instance.Load().Wait());
+            LogTimedLoad("Lights", () => LightsLoader.Instance.Load().Wait());
+            LogTimedLoad("Sounds", () => SoundsLoader.Instance.Load().Wait());
+            LogTimedLoad("MultiMap", () => MultiMapLoader.Instance.Load().Wait());
 
 
             UOFileMul verdata = Verdata.File;
@@ -276,6 +278,15 @@ namespace ClassicUO.IO
 
             Log.Trace( $"Files loaded in: {stopwatch.ElapsedMilliseconds} ms!");
             stopwatch.Stop();
+        }
+
+        private static void LogTimedLoad(string name, Action action)
+        {
+            var sw = Stopwatch.StartNew();
+            Log.Trace($"[FileLoad] Start {name}");
+            action();
+            sw.Stop();
+            Log.Trace($"[FileLoad] Done {name} in {sw.ElapsedMilliseconds} ms");
         }
 
         internal static void MapLoaderReLoad(MapLoader newloader)

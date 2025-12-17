@@ -336,17 +336,31 @@ public class ServerConfigurationEditPresenter : MonoBehaviour
         {
             //File Download Server Url validation
             var fileDownloadServerUrl = fileDownloadServerUrlInputField.text;
-            fileDownloadServerUrl = fileDownloadServerUrl.Replace("http://", "");
-            fileDownloadServerUrl = fileDownloadServerUrl.Replace("https://", "");
             if (string.IsNullOrWhiteSpace(fileDownloadServerUrl))
             {
                 validationError = "File Download Server Address cannot be empty.";
                 return false;
             }
 
+            // Try to parse as full URL (supports http://host:port/path format)
             try
             {
-                var unused = new UriBuilder("http", fileDownloadServerUrl, -1, null).Uri;
+                // If it doesn't start with http:// or https://, add http:// for validation
+                var urlToValidate = fileDownloadServerUrl;
+                if (!urlToValidate.StartsWith("http://", StringComparison.OrdinalIgnoreCase) && 
+                    !urlToValidate.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+                {
+                    urlToValidate = "http://" + urlToValidate;
+                }
+                
+                var uri = new Uri(urlToValidate);
+                
+                // Validate the URI is well-formed
+                if (string.IsNullOrEmpty(uri.Host))
+                {
+                    validationError = "File Download Server Address is not valid: missing hostname";
+                    return false;
+                }
             }
             catch (Exception e)
             {
@@ -355,18 +369,41 @@ public class ServerConfigurationEditPresenter : MonoBehaviour
                 return false;
             }
 
-            //File Server Port validation
+            //File Server Port validation (only if URL doesn't already contain a port)
             var fileServerPort = fileDownloadServerPortInputField.text;
-            if (int.TryParse(fileServerPort, out var fileServerPortResult) == false)
+            
+            // Check if URL already contains a port
+            var urlHasPort = false;
+            try
             {
-                validationError = "File Download Server port is not valid.";
-                return false;
+                var urlToCheck = fileDownloadServerUrl;
+                if (!urlToCheck.StartsWith("http://", StringComparison.OrdinalIgnoreCase) && 
+                    !urlToCheck.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+                {
+                    urlToCheck = "http://" + urlToCheck;
+                }
+                var uri = new Uri(urlToCheck);
+                urlHasPort = uri.Port != -1 && uri.Port != 80 && uri.Port != 443;
             }
-
-            if (fileServerPortResult < 0 || fileServerPortResult > 65535)
+            catch
             {
-                validationError = "File Download Server port needs to be between 0 and 65535";
-                return false;
+                // If parsing fails, we'll validate the port field
+            }
+            
+            // Only validate port field if URL doesn't already contain a port
+            if (!urlHasPort)
+            {
+                if (int.TryParse(fileServerPort, out var fileServerPortResult) == false)
+                {
+                    validationError = "File Download Server port is not valid.";
+                    return false;
+                }
+
+                if (fileServerPortResult < 0 || fileServerPortResult > 65535)
+                {
+                    validationError = "File Download Server port needs to be between 0 and 65535";
+                    return false;
+                }
             }
         }
 

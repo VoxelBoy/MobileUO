@@ -64,7 +64,7 @@ namespace ClassicUO.IO.Resources
 
         public override unsafe Task Load()
         {
-            return Task.Run(() =>
+            return RunOnWorkerOrInline(() =>
             {
                 string uopPath = UOFileManager.GetUOFilePath("MultiCollection.uop");
 
