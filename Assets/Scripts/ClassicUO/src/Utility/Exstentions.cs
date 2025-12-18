@@ -1,4 +1,4 @@
-﻿#region license
+#region license
 // Copyright (C) 2020 ClassicUO Development Community on Github
 // 
 // This project is an alternative client for the game Ultima Online.
@@ -49,13 +49,27 @@ namespace ClassicUO.Utility
         public static void RaiseAsync(this EventHandler handler, object sender = null)
         {
             if (handler != null)
+            {
+#if UNITY_WEBGL && !UNITY_EDITOR
+                // WebGL has no real threading - run synchronously to avoid blocking issues
+                handler(sender, EventArgs.Empty);
+#else
                 Task.Run(() => handler(sender, EventArgs.Empty)).Catch();
+#endif
+            }
         }
 
         public static void RaiseAsync<T>(this EventHandler<T> handler, T e, object sender = null)
         {
             if (handler != null)
+            {
+#if UNITY_WEBGL && !UNITY_EDITOR
+                // WebGL has no real threading - run synchronously to avoid blocking issues
+                handler(sender, e);
+#else
                 Task.Run(() => handler(sender, e)).Catch();
+#endif
+            }
         }
 
         public static Task Catch(this Task task)

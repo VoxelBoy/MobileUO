@@ -1,4 +1,4 @@
-﻿#region license
+#region license
 // Copyright (C) 2020 ClassicUO Development Community on Github
 // 
 // This project is an alternative client for the game Ultima Online.
@@ -388,10 +388,14 @@ namespace ClassicUO
             {
                 SuppressDraw();
 
+#if !UNITY_WEBGL || UNITY_EDITOR
+                // Thread.Sleep() blocks the browser in WebGL, so skip it
+                // Browser's requestAnimationFrame will handle frame timing
                 if (!gameTime.IsRunningSlowly)
                 {
                     Thread.Sleep(1);
                 }
+#endif
             }
 
             base.Update(gameTime);
@@ -440,13 +444,15 @@ namespace ClassicUO
         {
             if (NetClient.LoginSocket.IsDisposed && NetClient.LoginSocket.IsConnected)
                 NetClient.LoginSocket.Disconnect();
-            else if (!NetClient.Socket.IsConnected)
+            else if (!NetClient.Socket.IsConnected && !NetClient.Socket.IsConnecting)
             {
+                // Only update login socket if game socket is not connected AND not connecting
                 NetClient.LoginSocket.Update();
                 UpdateSockeStats(NetClient.LoginSocket, totalMS);
             }
             else if (!NetClient.Socket.IsDisposed)
             {
+                // Update game socket if it's connected, connecting, or not disposed
                 NetClient.Socket.Update();
                 UpdateSockeStats(NetClient.Socket, totalMS);
             }
