@@ -16,11 +16,28 @@ const UO_HOST = process.env.UO_HOST || '127.0.0.1';
 const UO_PORT = parseInt(process.env.UO_PORT || '2593', 10);
 const UNITY_BUILD_PATH = process.env.UNITY_BUILD_PATH || 
   path.join(__dirname, '../UO_land_of_maple_client2025/Ultima Online Classic/web_client_decompression_fallback');
-// const GAME_FILES_PATH = process.env.GAME_FILES_PATH || 
-//   path.join(__dirname, '../UO_land_of_maple_client2025/Ultima Online Classic');
-const GAME_FILES_PATH = process.env.GAME_FILES_PATH || 
+const GAME_FILES_PATH_LAND_OF_MAPLE = process.env.GAME_FILES_PATH_LAND_OF_MAPLE || 
+  path.join(__dirname, '../UO_land_of_maple_client2025/Ultima Online Classic');
+const GAME_FILES_PATH_UO_ADVENTURE = process.env.GAME_FILES_PATH_UO_ADVENTURE || 
   path.join(__dirname, '../../../UO-Adventures-Dev/ClassicUO');
 
+// Game files configuration: maps sub-path to file system path
+// To add a new game file path, simply add an entry here
+const GAME_FILES_CONFIG = {
+  'uoadventure': {
+    path: GAME_FILES_PATH_UO_ADVENTURE,
+    name: 'UO Adventure'
+  },
+  'landofmaple': {
+    path: GAME_FILES_PATH_LAND_OF_MAPLE,
+    name: 'Land of Maple'
+  }
+  // Add more game file paths here as needed:
+  // 'newserver': {
+  //   path: process.env.GAME_FILES_PATH_NEW_SERVER || path.join(__dirname, '../path/to/files'),
+  //   name: 'New Server Name'
+  // }
+};
 
 // Logging utility
 function log(category, message, ...args) {
@@ -46,87 +63,127 @@ app.get('/healthz', (req, res) => {
   res.status(200).send('ok');
 });
 
-// Handle directory listing for /game-files/
-app.get('/game-files/', async (req, res) => {
-  try {
-    const files = await fs.readdir(GAME_FILES_PATH);
-    const gameFiles = files.filter(f => {
-      const ext = path.extname(f).toLowerCase();
-      return ['.mul', '.uop', '.idx', '.def', '.enu', '.txt', '.rle'].includes(ext);
-    }).sort();
-    
-    // HTML escape function
-    const escapeHtml = (str) => {
-      return str
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#039;');
-    };
-    
-    // URL encode for href
-    const urlEncode = (str) => encodeURIComponent(str);
-    
-    const html = `
-      <!DOCTYPE html>
-      <html>
-        <head>
-          <title>UO Game Files</title>
-          <style>
-            body { font-family: monospace; padding: 20px; }
-            h1 { color: #333; }
-            ul { list-style: none; padding: 0; }
-            li { padding: 5px; }
-            a { color: #0066cc; text-decoration: none; }
-            a:hover { text-decoration: underline; }
-            .count { color: #666; margin-top: 10px; }
-          </style>
-        </head>
-        <body>
-          <h1>UO Game Files</h1>
-          <p>Available game data files:</p>
-          <ul>
-            ${gameFiles.map(f => `<li><a href="/game-files/${urlEncode(f)}">${escapeHtml(f)}</a></li>`).join('\n')}
-          </ul>
-          <p class="count">Total: ${gameFiles.length} files</p>
-          <p><small>Access files directly: <code>http://localhost:${PORT}/game-files/&lt;filename&gt;</code></small></p>
-        </body>
-      </html>
-    `;
-    res.set('Content-Type', 'text/html');
-    res.send(html);
-  } catch (err) {
-    log('ERROR', `Failed to read game files directory: ${err.message}`);
-    res.status(500).send('Error reading game files directory');
-  }
+// HTML escape function
+const escapeHtml = (str) => {
+  return str
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;');
+};
+
+// URL encode for href
+const urlEncode = (str) => encodeURIComponent(str);
+
+// Setup routes for each game file path
+Object.entries(GAME_FILES_CONFIG).forEach(([subPath, config]) => {
+  const routePath = `/game-files/${subPath}`;
+  
+  // Directory listing endpoint
+  app.get(routePath, async (req, res) => {
+    try {
+      const files = await fs.readdir(config.path);
+      const gameFiles = files.filter(f => {
+        const ext = path.extname(f).toLowerCase();
+        return ['.mul', '.uop', '.idx', '.def', '.enu', '.txt', '.rle'].includes(ext);
+      }).sort();
+      
+      const html = `
+        <!DOCTYPE html>
+        <html>
+          <head>
+            <title>${escapeHtml(config.name)} - UO Game Files</title>
+            <style>
+              body { font-family: monospace; padding: 20px; }
+              h1 { color: #333; }
+              ul { list-style: none; padding: 0; }
+              li { padding: 5px; }
+              a { color: #0066cc; text-decoration: none; }
+              a:hover { text-decoration: underline; }
+              .count { color: #666; margin-top: 10px; }
+              .back-link { margin-bottom: 20px; }
+            </style>
+          </head>
+          <body>
+            <div class="back-link"><a href="/game-files/">← Back to Game Files Index</a></div>
+            <h1>${escapeHtml(config.name)} - UO Game Files</h1>
+            <p>Available game data files:</p>
+            <ul>
+              ${gameFiles.map(f => `<li><a href="${routePath}/${urlEncode(f)}">${escapeHtml(f)}</a></li>`).join('\n')}
+            </ul>
+            <p class="count">Total: ${gameFiles.length} files</p>
+            <p><small>Access files directly: <code>http://localhost:${PORT}${routePath}/&lt;filename&gt;</code></small></p>
+          </body>
+        </html>
+      `;
+      res.set('Content-Type', 'text/html');
+      res.send(html);
+    } catch (err) {
+      log('ERROR', `Failed to read game files directory for ${subPath}: ${err.message}`);
+      res.status(500).send(`Error reading game files directory: ${err.message}`);
+    }
+  });
+  
+  // Static file serving
+  app.use(routePath, express.static(config.path, {
+    dotfiles: 'ignore',
+    index: false,
+    setHeaders: (res, filePath) => {
+      // Set appropriate headers for binary files
+      const ext = path.extname(filePath).toLowerCase();
+      if (['.mul', '.uop', '.idx'].includes(ext)) {
+        res.set('Content-Type', 'application/octet-stream');
+      }
+      // Enable CORS for cross-origin requests
+      res.set('Access-Control-Allow-Origin', '*');
+      res.set('Access-Control-Allow-Methods', 'GET');
+    }
+  }));
+  
+  // 404 handler for this path
+  app.use(routePath, (req, res) => {
+    log('HTTP', `Game file not found: ${req.path}`);
+    res.status(404).json({ 
+      error: 'File not found',
+      path: req.path,
+      message: `The requested file '${req.path.replace(routePath + '/', '')}' was not found.`,
+      hint: `Access ${routePath} to see available files`
+    });
+  });
 });
 
-// Serve UO game data files from /game-files/*
-app.use('/game-files', express.static(GAME_FILES_PATH, {
-  dotfiles: 'ignore',
-  index: false,
-  setHeaders: (res, filePath) => {
-    // Set appropriate headers for binary files
-    const ext = path.extname(filePath).toLowerCase();
-    if (['.mul', '.uop', '.idx'].includes(ext)) {
-      res.set('Content-Type', 'application/octet-stream');
-    }
-    // Enable CORS for cross-origin requests (though same-origin should handle it)
-    res.set('Access-Control-Allow-Origin', '*');
-    res.set('Access-Control-Allow-Methods', 'GET');
-  }
-}));
-
-// Handle 404 for game files (only if static middleware didn't serve a file)
-app.use('/game-files', (req, res) => {
-  log('HTTP', `Game file not found: ${req.path}`);
-  res.status(404).json({ 
-    error: 'File not found',
-    path: req.path,
-    message: `The requested file '${req.path.replace('/game-files/', '')}' was not found.`,
-    hint: 'Access /game-files/ to see available files'
-  });
+// Game files index page (lists all available game file paths)
+app.get('/game-files/', (req, res) => {
+  const html = `
+    <!DOCTYPE html>
+    <html>
+      <head>
+        <title>UO Game Files - Index</title>
+        <style>
+          body { font-family: monospace; padding: 20px; }
+          h1 { color: #333; }
+          ul { list-style: none; padding: 0; }
+          li { padding: 10px; margin: 5px 0; background: #f5f5f5; border-radius: 4px; }
+          a { color: #0066cc; text-decoration: none; font-weight: bold; }
+          a:hover { text-decoration: underline; }
+          .description { color: #666; font-size: 0.9em; margin-top: 5px; }
+        </style>
+      </head>
+      <body>
+        <h1>UO Game Files - Server Index</h1>
+        <p>Select a game server to browse available files:</p>
+        <ul>
+          ${Object.entries(GAME_FILES_CONFIG).map(([subPath, config]) => 
+            `<li><a href="/game-files/${urlEncode(subPath)}">${escapeHtml(config.name)}</a><div class="description">Path: <code>/game-files/${escapeHtml(subPath)}</code></div></li>`
+          ).join('\n')}
+        </ul>
+        <p><small>Total servers: ${Object.keys(GAME_FILES_CONFIG).length}</small></p>
+      </body>
+    </html>
+  `;
+  res.set('Content-Type', 'text/html');
+  res.send(html);
 });
 
 // Serve Unity WebGL build files (must be last to act as catch-all)
@@ -152,13 +209,20 @@ const server = app.listen(PORT, () => {
   log('SERVER', `🚀 Combined Dev Server started`);
   log('SERVER', `- HTTP Server: http://localhost:${PORT}`);
   log('SERVER', `- Unity Build: http://localhost:${PORT}/`);
-  log('SERVER', `- Game Files: http://localhost:${PORT}/game-files/`);
+  log('SERVER', `- Game Files Index: http://localhost:${PORT}/game-files/`);
+  Object.entries(GAME_FILES_CONFIG).forEach(([subPath, config]) => {
+    log('SERVER', `  - ${config.name}: http://localhost:${PORT}/game-files/${subPath}/`);
+  });
   log('SERVER', `- WebSocket: ws://localhost:${PORT}/ws`);
+  log('SERVER', `  (supports query params: ?host=<address>&port=<port>)`);
   log('SERVER', `- Health Check: http://localhost:${PORT}/healthz`);
-  log('SERVER', `- UO Server Proxy: ${UO_HOST}:${UO_PORT}`);
+  log('SERVER', `- UO Server Proxy (default): ${UO_HOST}:${UO_PORT}`);
+  log('SERVER', `  (can be overridden via WebSocket query parameters)`);
   log('SERVER', '');
   log('SERVER', `Unity build path: ${UNITY_BUILD_PATH}`);
-  log('SERVER', `Game files path: ${GAME_FILES_PATH}`);
+  Object.entries(GAME_FILES_CONFIG).forEach(([subPath, config]) => {
+    log('SERVER', `Game files [${subPath}]: ${config.path}`);
+  });
 });
 
 // WebSocket server configuration
@@ -176,15 +240,30 @@ wss.on('connection', (ws, req) => {
   const connId = ++connectionCounter;
   const clientIp = req.socket.remoteAddress;
   
+  // Extract UO server address and port from query parameters
+  // Format: ws://localhost:8080/ws?host=127.0.0.1&port=2593
+  const url = new URL(req.url, `http://${req.headers.host}`);
+  let uoHost = url.searchParams.get('host') || UO_HOST;
+  let uoPort = parseInt(url.searchParams.get('port') || UO_PORT, 10);
+  
+  // Validate port
+  if (isNaN(uoPort) || uoPort < 1 || uoPort > 65535) {
+    log('WS', `[${connId}] Invalid UO port: ${url.searchParams.get('port')}, using default: ${UO_PORT}`);
+    uoPort = UO_PORT;
+  }
+  
   log('WS', `[${connId}] New WebSocket connection from ${clientIp}`);
+  log('WS', `[${connId}] UO server target: ${uoHost}:${uoPort} (from query: ${url.searchParams.has('host') ? 'yes' : 'no'})`);
   
   // Create TCP connection to UO server
   const upstream = net.createConnection({
-    host: UO_HOST,
-    port: UO_PORT,
-    timeout: 10000 // 10 second connection timeout
+    host: uoHost,
+    port: uoPort,
+    timeout: 10000 // 10 second connection timeout (only for initial handshake)
   }, () => {
-    log('TCP', `[${connId}] Connected to UO server ${UO_HOST}:${UO_PORT}`);
+    log('TCP', `[${connId}] Connected to UO server ${uoHost}:${uoPort}`);
+    // After connection, set a longer idle timeout (2 minutes)
+    upstream.setTimeout(120000); // 120 seconds = 2 minutes idle timeout
   });
   
   let closed = false;
@@ -224,6 +303,9 @@ wss.on('connection', (ws, req) => {
     
     bytesFromClient += data.length;
     
+    // Reset idle timeout on activity
+    upstream.setTimeout(120000); // Reset to 2 minutes
+    
     // Write to TCP socket with backpressure handling
     const flushed = upstream.write(data);
     if (!flushed) {
@@ -253,6 +335,9 @@ wss.on('connection', (ws, req) => {
     }
     
     bytesToClient += chunk.length;
+    
+    // Reset idle timeout on activity
+    upstream.setTimeout(120000); // Reset to 2 minutes
     
     // Send binary data to WebSocket
     ws.send(chunk, { binary: true }, (err) => {
