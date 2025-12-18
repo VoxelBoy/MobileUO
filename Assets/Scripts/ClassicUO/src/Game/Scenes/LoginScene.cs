@@ -1,4 +1,4 @@
-﻿#region license
+#region license
 // Copyright (C) 2020 ClassicUO Development Community on Github
 // 
 // This project is an alternative client for the game Ultima Online.
@@ -541,10 +541,15 @@ namespace ClassicUO.Game.Scenes
                     break;
 
                 case 0x8C: // ReceiveServerRelay
+                    // Use shorter log format - long paths may not display in browser console
+                    UnityEngine.Debug.Log("[UnityEngine.Debug.Log] CASE 0x8C HIT!"); // Unity's Debug.Log always shows
+                    Log.Trace("[LoginScene] Packet 0x8C (ReceiveServerRelay) received");
+                    Log.Info("[LoginScene] Handling relay server packet"); // Use Info level for visibility
                     // On OSI, upon receiving this packet, the client would disconnect and
                     // log in to the specified server. Since emulated servers use the same
                     // server for both shard selection and world, we don't need to disconnect.
                     HandleRelayServerPacket(e);
+                    Log.Trace("[LoginScene] Relay server packet handled");
 
                     break;
 
@@ -622,6 +627,7 @@ namespace ClassicUO.Game.Scenes
 
         private void HandleRelayServerPacket(Packet p)
         {
+            Log.Trace("[Relay] HandleRelayServerPacket called");
             p.Seek(0);
             p.MoveToData();
 
@@ -631,14 +637,30 @@ namespace ClassicUO.Game.Scenes
             };
             ushort port = p.ReadUShort();
             uint seed = p.ReadUInt();
+            
+            string ipStr = $"{ip[0]}.{ip[1]}.{ip[2]}.{ip[3]}";
+            Log.Trace($"[Relay] Server: {ipStr}:{port}, Seed: {seed}");
+            
+            Log.Trace("[Relay] Disconnecting login socket");
             NetClient.LoginSocket.Disconnect();
+            
+            Log.Trace($"[Relay] Initializing encryption with seed {seed}");
             EncryptionHelper.Initialize(false, seed, (ENCRYPTION_TYPE) Settings.GlobalSettings.Encryption);
 
+            Log.Trace($"[Relay] Connecting game socket to {ipStr}:{port}");
             NetClient.Socket.Connect(new IPAddress(ip), port);
+            
+            Log.Trace("[Relay] Enabling compression");
             NetClient.Socket.EnableCompression();
+            
             byte[] ss = new byte[4] {(byte) (seed >> 24), (byte) (seed >> 16), (byte) (seed >> 8), (byte) seed};
+            Log.Trace($"[Relay] Sending seed packet (4 bytes): {BitConverter.ToString(ss)}");
             NetClient.Socket.Send(ss, 4, true, true);
+            
+            Log.Trace("[Relay] Sending PSecondLogin packet");
             NetClient.Socket.Send(new PSecondLogin(Account, Password, seed));
+            
+            Log.Trace("[Relay] HandleRelayServerPacket complete");
         }
 
         private void ParseServerList(Packet reader)

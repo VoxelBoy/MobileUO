@@ -351,6 +351,11 @@ public class ClientRunner : MonoBehaviour
 	    // Add an audio source and tell the media player to use it for playing sounds
 	    Log.Start( LogTypes.All );
 
+		// Test logs
+		Log.Trace("TEST: Trace logs enabled");
+		Log.Info("TEST: Info logs enabled");
+		UnityEngine.Debug.Log("TEST: Debug.Log always works");
+
 	    try
 	    {
 		    Client.SceneChanged += OnSceneChanged;
