@@ -1,34 +1,85 @@
-# MobileUO
+# OpenWebUO
 
-MobileUO - the first **mobile** client for Ultima Online!
+A web-based Ultima Online client that enables cross-platform gameplay through your browser.
 
-MobileUO runs on **iOS & Android** and enables you to play UO on the go.
+## Overview
 
-<a href='https://play.google.com/store/apps/details?id=com.mobileuo.mobileuo&pcampaignid=pcampaignidMKT-Other-global-all-co-prtnr-py-PartBadge-Mar2515-1'><img height='60' alt='Get it on Google Play' src='https://raw.githubusercontent.com/VoxelBoy/MobileUO/master/docs/images/playStoreBadge.png'/></a>
-<a href='https://apps.apple.com/us/app/id1511721667'><img height='60' alt='Download on the App Store' src='https://raw.githubusercontent.com/VoxelBoy/MobileUO/master/docs/images/appStoreBadge.png'/></a>
+OpenWebUO is a fork of **MobileUO** adapted to run entirely in web browsers using Unity WebGL. Play Ultima Online seamlessly across devices and platforms without requiring platform-specific installations.
 
-**Join the community**
+## Features
 
-<a href="https://discord.gg/d6NQsj3">
-<img src="https://img.shields.io/discord/687638336482836481?logo=discord"
-alt="chat on Discord"></a>
+- 🌐 **Web-Based**: Runs entirely in modern web browsers via Unity WebGL
+- 📱 **Cross-Platform**: Play on desktop, tablet, or mobile devices
+- 🔌 **WebSocket Support**: Direct connection to UO game servers via WebSocket proxy
+- 📦 **Modular Architecture**: Built on proven foundations from ClassicUO and TazUO
+- 🎮 **Full Client Features**: Complete Ultima Online client experience in the browser
 
-<img src="https://raw.githubusercontent.com/VoxelBoy/MobileUO/master/docs/images/MobileUOGitHubCover.png"/>
+## Getting Started
 
-# How to Play?
-Follow the instructions on the [Wiki](https://github.com/VoxelBoy/MobileUO/wiki) to install and configure MobileUO for your mobile device.
+### Prerequisites
 
-# See it in action
+- A legally obtained copy of the Ultima Online Classic Client (for game assets)
+- Node.js (for running the development server)
+- Unity (for building the WebGL client)
 
-Click to play the video
+### Development Server
 
-[![MobileUO Renaissance capture](https://raw.githubusercontent.com/VoxelBoy/MobileUO/master/docs/images/MobileUORenaissanceCaptureVideoThumbnail.png)](http://www.youtube.com/watch?v=fT_gdb_X9oc "MobileUO - UO Renaissance capture")
+The project includes a development server that provides:
+- Unity WebGL build hosting
+- Game data file HTTP downloads
+- WebSocket proxy to UO game servers
 
-# Legal
-This project uses the ClassicUO client code inside of Unity
+See `web/dev-server/README.md` for detailed setup instructions.
 
-* [ClassicUO](https://github.com/andreakarasho/ClassicUO)
+### Quick Start
 
-This work is released under the GPLv3 license. This project does not distribute any copyrighted game assets. In order to run this client you'll need to legally obtain a copy of the Ultima Online Classic Client.
+**Checkout feat branch**:
+Check out branch feat/web-client
+Check out ClassicUO feat/web-client
 
-Ultima Online(R) © 2020 Electronic Arts Inc. All Rights Reserved.
+**Build**: 
+Open MobileUO project in Unity3D 6000.0.64f1. Build Profile -> Build
+Build path: '/Users/forrrest/projects/MobileUO/web/UO_land_of_maple_client2025/Ultima Online Classic'
+
+**Startup dev-server**:
+Open terminal.
+```shell
+cd ~/projects/MobileUO/web/UO_land_of_maple_client2025/Ultima Online Classic
+http-server ./ -p 8080
+```
+Open url: http://192.168.1.209:8080/web_client_decompression_fallback/
+Setup up server profile, download game files, start game.
+
+**Note:**
+UO Adventure encounters issue that game map is massy. Official branch running on mobile gets the same issue.
+
+## Project Structure
+
+```
+MobileUO/
+├── Assets/          # Unity project assets and scripts
+├── external/        # External dependencies (ClassicUO, etc.)
+├── web/            # Web-related files and dev server
+└── documents/      # Project documentation
+```
+
+## Credits & Acknowledgments
+
+This project is built upon the excellent work of:
+
+- **[ClassicUO](https://github.com/andreakarasho/ClassicUO)** - The original .NET Ultima Online client
+- **[TazUO](https://github.com/jsebold666/TazUO)** - Enhanced ClassicUO fork with additional features
+- **[MobileUO](https://github.com/VoxelBoy/MobileUO)** - Mobile adaptation of TazUO
+- **[openuo-online](https://github.com/openuo-online)** - OpenUO community projects
+
+We extend our gratitude to all contributors and the Ultima Online community.
+
+## License
+
+This work is released under the **GPLv3** license.
+
+**Important**: This project does not distribute any copyrighted game assets. You must legally obtain a copy of the Ultima Online Classic Client to use this client.
+
+---
+
+**Ultima Online®** © 2020 Electronic Arts Inc. All Rights Reserved.
